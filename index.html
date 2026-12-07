@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Нозо — мессенджер с морской акулой</title>
+<style>
+  :root{
+    --bg:#0d1527; --bg2:#111c33; --panel:#16233f; --panel2:#1c2c4c; --line:#26385e;
+    --text:#e8eefc; --muted:#91a3c9; --accent:#35c4f0; --accent2:#2b9bd0;
+    --ok:#38d39f; --warn:#ffb547; --bad:#ff5d6c; --gold:#ffd76a; --radius:16px;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 700px at 20% -10%,#1a3a5f 0%,var(--bg) 55%) fixed,var(--bg);
+    color:var(--text);overflow:hidden;}
+  .hidden{display:none!important}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,textarea{font-family:inherit;color:var(--text)}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  #preloader{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+  #preloader .spin{width:46px;height:46px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:rot .9s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  #auth-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(900px 600px at 50% -20%,#1e4a72 0%,var(--bg) 60%) fixed,var(--bg);}
+  .auth-card{width:min(410px,92vw);padding:34px 30px;border-radius:24px;text-align:center;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);box-shadow:var(--shadow);}
+  .logo{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:4px}
+  .logo-bubble{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#3ec9f0,#2b9bd0)}
+  .app-name{font-size:30px;font-weight:800}
+  .app-name span{color:#3ec9f0}
+  .auth-slogan{color:var(--muted);margin:6px 0 18px;font-size:13.5px}
+  .auth-field{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;font-size:15px;margin-bottom:11px;transition:.2s}
+  .auth-field:focus{outline:none;border-color:var(--accent)}
+  .auth-btn{width:100%;background:linear-gradient(135deg,#3ec9f0,#2b9bd0);color:#06243a;font-weight:700;font-size:15px;padding:14px;border-radius:12px;transition:.2s;box-shadow:0 6px 16px rgba(53,196,240,.3)}
+  .auth-btn:hover{filter:brightness(1.08)}
+  .auth-switch{margin-top:14px;font-size:13px;color:var(--muted)}
+  .auth-switch button{color:#3ec9f0;font-weight:600}
+  .auth-err{font-size:12.5px;color:var(--bad);margin:8px 0;min-height:16px}
+  .auth-tip{margin-top:12px;font-size:11.5px;color:#5d718f;line-height:1.5}
+  .pass-row{position:relative}
+  .pass-row .eye{position:absolute;right:10px;top:11px;background:none;font-size:17px;color:var(--muted)}
+
+  #app{display:flex;height:100%}
+  #sidebar{width:300px;min-width:250px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+  .side-head{padding:16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  .avatar{width:44px;height:44px;border-radius:50%;flex:none;position:relative}
+  .av-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:linear-gradient(135deg,#3ec9f0,#2b9bd0);color:#06243a}
+  .online-dot{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:var(--ok);border:3px solid var(--panel)}
+  .me-info{flex:1;min-width:0}
+  .me-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+  .me-handle{font-size:12px;color:var(--gold);font-weight:600}
+  .me-status{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge-veri{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#3ec9f0;color:#06243a;font-size:9px;flex:none}
+  .side-tabs{display:flex;border-bottom:1px solid var(--line)}
+  .side-tabs button{flex:1;padding:12px 4px;font-size:13px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;transition:.2s}
+  .side-tabs button.active{color:#3ec9f0;border-bottom-color:#3ec9f0}
+  .chat-list{flex:1;overflow-y:auto;padding:8px}
+  .chat-item{display:flex;align-items:center;gap:12px;padding:11px;border-radius:14px;cursor:pointer;transition:.15s;border:1px solid transparent}
+  .chat-item:hover{background:var(--panel2)}
+  .chat-item.active{background:var(--panel2);border-color:var(--line)}
+  .ci-avatar{width:46px;height:46px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--bg2)}
+  .ci-info{flex:1;min-width:0}
+  .ci-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ci-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+  .ci-time{font-size:11px;color:var(--muted);flex:none}
+  .ci-preview{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+  .ci-sub{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;background:var(--accent2);color:#06243a;font-weight:700;margin-left:4px}
+
+  #main{flex:1;display:flex;flex-direction:column;height:100%;background:var(--bg)}
+  .main-head{display:flex;align-items:center;gap:13px;padding:13px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .main-avatar{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--bg2);flex:none;cursor:pointer;user-select:none}
+  .main-info{flex:1;min-width:0}
+  .main-name{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .main-sub{font-size:12px;color:var(--muted)}
+  .head-actions{display:flex;gap:8px}
+  .menu-btn{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;background:var(--panel2);border:1px solid var(--line)}
+  #messages{flex:1;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:6px;background:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="3" cy="3" r="1.2" fill="%23172750"/></svg>') repeat}
+  .msg-row{display:flex;gap:9px;margin-top:4px;align-items:flex-end}
+  .msg-row .m-av{width:32px;height:32px;border-radius:50%;flex:none;font-size:15px;background:var(--panel2);display:flex;align-items:center;justify-content:center}
+  .msg-bubble{max-width:min(560px,75%);padding:9px 13px;border-radius:16px;font-size:14.5px;line-height:1.5;background:var(--panel2);border:1px solid var(--line);word-wrap:break-word}
+  .msg-row.own{justify-content:flex-end}
+  .msg-row.own .m-av{order:2}
+  .msg-row.own .msg-bubble{background:linear-gradient(135deg,#1d5f8a,#1b4e73);border-color:#28749f}
+  .msg-row.system{justify-content:center}
+  .msg-row.system .msg-bubble{background:#203457;font-style:italic;text-align:center;max-width:80%;font-size:12.5px;color:var(--muted);border-color:transparent}
+  .msg-name{font-size:11px;font-weight:700;margin-bottom:2px;display:flex;align-items:center;gap:5px}
+  .msg-time{font-size:10px;color:var(--muted);margin-top:4px;text-align:right}
+  .msg-notice{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--gold);background:#2a2508;padding:3px 9px;border-radius:9px;margin:2px 0}
+  .msg-input{display:flex;gap:10px;align-items:flex-end;padding:12px 16px;background:var(--panel);border-top:1px solid var(--line)}
+  .inp-row{flex:1;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;align-items:flex-end;gap:8px;transition:.2s}
+  .inp-row:focus-within{border-color:var(--accent)}
+  .inp-row textarea{flex:1;background:none;border:none;resize:none;outline:none;font-size:14.5px;max-height:120px;padding:6px 2px}
+  .icon-btn{width:38px;height:38px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  .send-btn{background:linear-gradient(135deg,#3ec9f0,#2b9bd0);color:#06243a;font-weight:700}
+
+  .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--muted);text-align:center;padding:20px;gap:8px}
+  .empty-emoji{font-size:50px}
+
+  #shark-view{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;align-items:center;background:linear-gradient(180deg,#0c2c44 0%,#0d1527 400px)}
+  .shark-float{width:min(520px,96%);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+  .shark-title{font-size:22px;font-weight:800;text-align:center;display:flex;gap:10px;align-items:center;justify-content:center}
+  .sub-line{text-align:center;color:var(--muted);font-size:13px;margin-top:4px}
+
+  .overlay{position:fixed;inset:0;background:rgba(4,10,22,.75);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+  .modal{width:min(440px,94vw);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-height:88vh;overflow-y:auto;box-shadow:var(--shadow);position:relative}
+  .modal h2{font-size:20px;margin-bottom:6px}
+  .modal .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .x-close{position:absolute;top:13px;right:14px;font-size:20px;color:var(--muted)}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-row button{flex:1}
+  .modal-btn{width:100%;padding:12px;border-radius:12px;font-weight:700;background:linear-gradient(135deg,#3ec9f0,#2b9bd0);color:#06243a;margin-top:14px}
+  .modal-btn.ghost{background:var(--bg2);border:1px solid var(--line);color:var(--text)}
+  .modal-btn.red{background:linear-gradient(135deg,var(--bad),#c33b4a);color:#fff}
+  .modal-btn.okgreen{background:linear-gradient(135deg,var(--ok),#1ea876);color:#03281a}
+  .adm-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}
+  .adm-stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .adm-stat .v{font-size:20px;font-weight:800}
+  .adm-stat .l{font-size:11px;color:var(--muted)}
+  .adm-user{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;flex-wrap:wrap}
+  .adm-user .au-info{flex:1;min-width:140px}
+  .adm-user .au-name{font-weight:700;font-size:14px}
+  .adm-user .au-handle{font-size:11px;color:var(--muted)}
+  .btn-tag{font-size:10px;padding:2px 8px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--muted)}
+  .btn-tag.admin{background:#3a0d16;border-color:var(--bad);color:var(--warn);font-weight:700}
+  .btn-tag.verified{background:#0d1f3a;border-color:#3ec9f0;color:#3ec9f0}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:400;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 20px;font-size:14px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center}
+  .toast .t-ico{font-size:18px}
+  #online-warn{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:410;background:#3a1606;border:1px solid var(--warn);color:var(--warn);padding:8px 16px;border-radius:20px;font-size:12.5px;box-shadow:var(--shadow)}
+
+  .call-layer{position:fixed;inset:0;z-index:300;background:rgba(2,6,16,.92);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+  .call-video.remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .call-local{position:absolute;right:18px;bottom:110px;width:160px;height:110px;border-radius:12px;z-index:2;background:#000;border:1px solid var(--line);object-fit:cover}
+  .call-status{font-size:18px;font-weight:700;position:relative;z-index:2;text-align:center}
+  .call-actions{display:flex;gap:16px;position:relative;z-index:2}
+  .call-btn{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  .call-btn.hang{background:var(--bad);color:#fff}
+  .call-btn.accept{background:var(--ok);color:#03281a}
+
+  @media(max-width:820px){
+    #sidebar{position:fixed;left:0;top:0;bottom:0;z-index:30;transform:translateX(-100%);transition:.25s;width:300px;box-shadow:0 0 40px rgba(0,0,0,.5)}
+    #sidebar.open{transform:translateX(0)}
+    #mobile-panel{display:flex!important}
+  }
+  #mobile-panel{display:none;position:fixed;top:0;left:0;right:0;height:56px;background:var(--panel);border-bottom:1px solid var(--line);z-index:25;align-items:center;gap:12px;padding:0 14px}
+</style>
+</head>
+<body>
+
+<div id="preloader"><div class="spin"></div><div>НО<span style="color:#3ec9f0">ЗО</span> загружается…</div></div>
+<div id="online-warn" class="hidden">🔴 Нет соединения с сервером</div>
+
+<div id="auth-wrap" class="hidden">
+  <div class="auth-card">
+    <div class="logo"><div class="logo-bubble">🦈</div><div class="app-name">НО<span>ЗО</span></div></div>
+    <div class="auth-slogan">Мессенджер с морской акулой Нозой</div>
+    <div id="auth-fields">
+      <input class="auth-field" id="auth-user" placeholder="Имя">
+      <input class="auth-field" id="auth-username" placeholder="Юзернейм (например, @nozo_offical)">
+      <div class="pass-row"><input class="auth-field" id="auth-password" type="password" placeholder="Пароль (мин. 4 символа)"><button class="eye" onclick="togglePass()">👁</button></div>
+      <div class="auth-err" id="auth-err"></div>
+      <button class="auth-btn" id="auth-btn" onclick="login()">Войти в Нозо</button>
+    </div>
+    <div class="auth-switch" id="auth-switch"><button id="auth-toggle" onclick="toggleAuthMode()">→ Создать новый аккаунт</button></div>
+    <div class="auth-tip">Регистрация по паролю. Владелец юзернейма <b>nozo_offical</b> — главный администратор.</div>
+  </div>
+</div>
+
+<div id="mobile-panel">
+  <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+  <div style="font-weight:700">НО<span style="color:#3ec9f0">ЗО</span></div>
+  <button class="icon-btn" style="margin-left:auto;background:none;border:none" onclick="toggleSidebar()">👤</button>
+</div>
+
+<div id="app" class="hidden">
+  <div id="sidebar">
+    <div class="side-head">
+      <div class="avatar" id="my-avatar-box"><div class="av-fallback" id="my-av-text">🦈</div><span class="online-dot"></span></div>
+      <div class="me-info">
+        <div class="me-name"><span id="my-name">—</span><span id="my-veri-badge" class="badge-veri hidden">✓</span></div>
+        <div class="me-handle" id="my-handle">@—</div>
+        <div class="me-status" id="my-status"></div>
+        <div class="me-status" id="my-stars" style="color:var(--gold);font-weight:700">⭐ 0</div>
+      </div>
+      <button class="menu-btn" onclick="openProfile('me')">⚙</button>
+    </div>
+    <div class="side-tabs">
+      <button id="tab-chats" class="active" onclick="switchTab('chats')">💬 Чаты</button>
+      <button id="tab-users" onclick="switchTab('users')">👥 Люди</button>
+      <button id="tab-shark" onclick="switchTab('shark')">🦈 Ноза</button>
+    </div>
+    <div class="chat-list" id="list-container"></div>
+  </div>
+
+  <div id="main">
+    <div id="chats-view" style="display:flex;flex-direction:column;height:100%">
+      <div class="main-head">
+        <div class="main-avatar" id="chat-head-avatar" onclick="headAvClick()">🌊</div>
+        <div class="main-info">
+          <div class="main-name" id="chat-head-name">Чат</div>
+          <div class="main-sub" id="chat-head-sub"></div>
+        </div>
+        <div class="head-actions">
+          <button class="menu-btn" id="call-btn" onclick="startCall()" title="Позвонить">📞</button>
+          <button class="menu-btn" id="chat-head-action" onclick="headAction()">⋯</button>
+        </div>
+      </div>
+      <div id="messages"></div>
+      <div class="msg-input">
+        <button class="icon-btn" onclick="openEmojiPicker()" title="Эмодзи">😊</button>
+        <button class="icon-btn" onclick="document.getElementById('file-input').click()" title="Отправить файл">📎</button>
+        <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
+        <div class="inp-row"><textarea id="msg-text" placeholder="Написать сообщение…" rows="1" oninput="autosize(this)"></textarea></div>
+        <button class="icon-btn send-btn" onclick="sendMsg()">➤</button>
+      </div>
+    </div>
+
+    <div id="users-view" class="hidden" style="flex:1;overflow-y:auto;padding:20px">
+      <h2 style="margin-bottom:6px">Пользователи Нозо</h2>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:16px"><span id="users-count">0</span> участников</div>
+      <div id="users-list"></div>
+    </div>
+
+    <div id="shark-view" class="hidden">
+      <div class="shark-float">
+        <div class="shark-title">🦈 Ноза</div>
+        <div class="sub-line">Морская акула и твой маскот</div>
+        <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px"><div id="shark-dialog" style="font-size:14px;line-height:1.55"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px" id="shark-stats"></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px" id="shark-actions"></div>
+        <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:14px" id="shark-tips"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="profile-modal" class="overlay hidden">
+  <div class="modal"><button class="x-close" onclick="closeModal('profile-modal')">✕</button><h2>👤 Профиль</h2><div class="sub" id="profile-handle"></div><div id="profile-view"></div></div>
+</div>
+
+<div id="gift-modal" class="overlay hidden">
+  <div class="modal" style="width:min(620px,95vw)">
+    <button class="x-close" onclick="closeModal('gift-modal')">✕</button>
+    <h2>🎁 Подарки</h2>
+    <div class="sub" id="gift-me-label"></div>
+    <div style="display:flex;gap:6px;margin:12px 0">
+      <button class="modal-btn" style="margin:0;flex:1" onclick="giftTab('catalog')">🎁 Каталог</button>
+      <button class="modal-btn ghost" style="margin:0;flex:1" onclick="giftTab('received')">📦 Мои подарки</button>
+    </div>
+    <div id="gift-body" style="max-height:60vh;overflow-y:auto"></div>
+  </div>
+</div>
+
+<div id="transfer-modal" class="overlay hidden">
+  <div class="modal" style="width:min(440px,95vw)">
+    <button class="x-close" onclick="closeModal('transfer-modal')">✕</button>
+    <h2>🔁 Перевод звёзд</h2>
+    <div class="sub" id="transfer-balance"></div>
+    <div style="margin-top:14px">
+      <label style="font-size:12px;color:var(--muted)">Кому (юзернейм или имя)</label>
+      <input class="auth-field" id="transfer-to" placeholder="@друг">
+      <label style="font-size:12px;color:var(--muted);margin-top:12px">Сколько звёзд</label>
+      <input class="auth-field" id="transfer-amount" type="number" min="1" placeholder="10">
+      <div class="auth-err" id="transfer-err"></div>
+      <button class="auth-btn" onclick="doTransfer()">🔁 Перевести</button>
+    </div>
+  </div>
+</div>
+
+<div id="twofa-modal" class="overlay hidden">
+  <div class="modal" style="width:min(440px,95vw)">
+    <button class="x-close" onclick="closeModal('twofa-modal')">✕</button>
+    <h2>🔐 Двухшаговая защита</h2>
+    <div class="sub" id="twofa-status"></div>
+    <div style="margin-top:14px">
+      <label style="font-size:12px;color:var(--muted)">Номер телефона (с кодом страны, напр. +7910…)</label>
+      <input class="auth-field" id="twofa-phone" placeholder="+7…">
+      <button class="auth-btn" id="twofa-send-btn" onclick="twofaSendCode()">📲 Отправить код</button>
+      <div id="twofa-code-box" class="hidden" style="margin-top:12px">
+        <label style="font-size:12px;color:var(--muted)">Код из СМС</label>
+        <input class="auth-field" id="twofa-code" placeholder="4 цифры">
+        <button class="auth-btn" onclick="twofaVerifyCode()">✅ Подтвердить</button>
+      </div>
+      <div class="auth-err" id="twofa-err"></div>
+      <button class="modal-btn ghost" style="margin-top:14px;width:100%" id="twofa-toggle-btn" onclick="twofaToggle()">—</button>
+    </div>
+  </div>
+</div>
+
+<div id="admin-modal" class="overlay hidden">
+  <div class="modal" style="width:min(560px,95vw)">
+    <button class="x-close" onclick="closeAdmin()">✕</button>
+    <h2>🔐 Админ-панель</h2>
+    <div class="sub"><span id="admin-me-label"></span><br>Только владелец <b>@nozo_offical</b> управляет Нозо.</div>
+    <div class="adm-stats">
+      <div class="adm-stat"><div class="v" id="adm-users-n">0</div><div class="l">пользователей</div></div>
+      <div class="adm-stat"><div class="v" id="adm-banned-n">0</div><div class="l">в бане</div></div>
+      <div class="adm-stat"><div class="v" id="adm-verified-n">0</div><div class="l">с галочкой</div></div>
+    </div>
+    <div id="admin-list"></div>
+  </div>
+</div>
+
+<div id="emoji-modal" class="overlay hidden">
+  <div class="modal"><button class="x-close" onclick="closeModal('emoji-modal')">✕</button><h2>😊 Эмодзи</h2><div class="sub">Нажми, чтобы вставить</div><div id="emoji-grid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;font-size:24px"></div></div>
+</div>
+
+<div id="call-layer" class="call-layer hidden">
+  <video class="call-video remote" id="remote-video" autoplay playsinline></video>
+  <video class="call-local" id="local-video" autoplay playsinline muted></video>
+  <div class="call-status" id="call-status">📞 Звонок…</div>
+  <div class="call-actions">
+    <button class="call-btn hang" onclick="callAction('hangup')">✖</button>
+    <button class="call-btn accept hidden" onclick="callAction('accept')">✓</button>
+  </div>
+</div>
+
+<script>
+/* ================= КОНФИГ ================= */
+const API = 'api.php';
+const ROOT_ADMIN_USERNAME = 'nozo_offical';
+const ADMIN_PASSWORD = '7680';
+const EMOJIS=['😀','😁','😂','🤣','😊','😍','😘','😜','😎','🤩','🥳','😭','😢','😡','🤯','😴','🤔','😇','🥰','😉','🤗','🦈','🐠','🐙','🦀','🐬','🐳','🌊','🏝','⚓','🐚','⛵','🔥','❤️','💙','💚','💛','💜','👍','👎','👌','🙏','💪','🎉','✨','⭐','🏆','🎯','💎','🍤','🍰','🍕','🍔','⚡','💬','📷','🔒','✔️'];
+
+let S={token:null,user:null,users:[],currentChat:null,currentTab:'chats'};
+let txt={};
+let call={active:false,pc:null,stream:null,poll:null,lsnr:false};
+let sharkSecretCount=0;
+
+function toggleAuthMode(){
+  document.getElementById('auth-btn').textContent = document.getElementById('auth-btn').textContent==='Войти в Нозо'?'Создать аккаунт':'Войти в Нозо';
+  document.getElementById('auth-switch').innerHTML = document.getElementById('auth-btn').textContent==='Создать аккаунт'
+    ? '<button id="auth-toggle" onclick="toggleAuthMode()">→ У меня уже есть аккаунт</button>'
+    : '<button id="auth-toggle" onclick="toggleAuthMode()">→ Создать новый аккаунт</button>';
+}
+function togglePass(){ let i=document.getElementById('auth-password'); i.type = i.type==='password'?'text':'password'; }
+
+async function api(action,opts={}){
+  let {method='GET',body,params=null}=opts;
+  let url=API+'?action='+action;
+  if(params) for(let k in params) url+='&'+encodeURIComponent(k)+'='+encodeURIComponent(params[k]);
+  let headers={};
+  if(S.token) headers['Authorization']='Bearer '+S.token;
+  if(body) headers['Content-Type']='application/json';
+  let res=await fetch(url,{method,headers,body:body?JSON.stringify(body):undefined});
+  let data; try{ data=await res.json(); }catch(e){ data={ok:false,error:'Ответ не JSON'}; }
+  if(!data.ok){ let e=new Error(data.error||('Ошибка '+res.status)); e.status=res.status; throw e; }
+  return data;
+}
+
+async function login(){
+  let name=document.getElementById('auth-user').value.trim();
+  let uname=document.getElementById('auth-username').value.trim().replace(/^@/,'').toLowerCase();
+  let pass=document.getElementById('auth-password').value;
+  let err=document.getElementById('auth-err'); err.textContent='';
+  let isReg=document.getElementById('auth-btn').textContent==='Создать аккаунт';
+  try{
+    let data;
+    if(isReg){
+      if(!name){err.textContent='Введи имя';return;}
+      if(pass.length<4){err.textContent='Пароль: минимум 4 символа';return;}
+      data=await api('register',{method:'POST',body:{name,username:uname,password:pass}});
+    } else {
+      if(!uname&&!name){err.textContent='Введи юзернейм или имя';return;}
+      if(!pass){err.textContent='Введи пароль';return;}
+      data=await api('login',{method:'POST',body:{username:uname||name,password:pass}});
+      if(data.need_twofa){
+        // двухшаговый вход — просим код из окна сервера (или SMS), не показываем
+        err.textContent='📲 Код отправлен на '+data.phone+'. Введи его ниже.';
+        document.getElementById('auth-err').style.color='var(--gold)';
+        statePendingLogin=data.login_id;
+        swapAuthToCode();
+        return;
+      }
+    }
+    S.token=data.token; S.user=data.user;
+    try{localStorage.setItem('nozo_token',S.token);}catch(e){}
+    enterApp();
+  }catch(e){ err.textContent=e.message; }
+}
+
+function swapAuthToCode(){
+  let f=document.getElementById('auth-fields');
+  f.innerHTML='<div class="auth-err" id="auth-step2-info" style="color:var(--gold)">📲 Введи код из СМС</div>'
+    +'<input class="auth-field" id="auth-code" placeholder="Код из СМС (4 цифры)">'
+    +'<div class="auth-err" id="auth-err2"></div>'
+    +'<button class="auth-btn" onclick="loginStep2()">🔐 Подтвердить код</button>'
+    +'<button class="auth-btn ghost" style="background:var(--panel2);margin-top:8px" onclick="resetAuth()">← Назад</button>';
+}
+function resetAuth(){
+  document.getElementById('auth-fields').innerHTML=
+    '<input class="auth-field" id="auth-user" placeholder="Имя">'
+    +'<input class="auth-field" id="auth-username" placeholder="Юзернейм (например, @nozo_offical)">'
+    +'<div class="pass-row"><input class="auth-field" id="auth-password" type="password" placeholder="Пароль (мин. 4 символа)"><button class="eye" onclick="togglePass()">👁</button></div>'
+    +'<div class="auth-err" id="auth-err"></div>'
+    +'<button class="auth-btn" id="auth-btn" onclick="login()">Войти в Нозо</button>';
+  document.getElementById('auth-btn').textContent='Войти в Нозо';
+}
+let statePendingLogin=null;
+async function loginStep2(){
+  let code=document.getElementById('auth-code').value.trim();
+  let err=document.getElementById('auth-err2');if(err)err.textContent='';
+  if(code.length<4){if(err)err.textContent='Введи код из 4 цифр';return;}
+  try{
+    let data=await api('login_step2',{method:'POST',body:{login_id:statePendingLogin,code}});
+    statePendingLogin=null;
+    S.token=data.token; S.user=data.user;
+    try{localStorage.setItem('nozo_token',S.token);}catch(e){}
+    enterApp();
+  }catch(e){ err.textContent=e.message; }
+}
+
+function enterApp(){
+  document.getElementById('preloader').classList.add('hidden');
+  document.getElementById('auth-wrap').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  renderMe(); switchTab('chats'); bootPolling(); refreshUsers(); refreshMessages();
+  toast('Добро пожаловать, '+S.user.name+'!','👋');
+}
+
+async function init(){
+  try{
+    S.token=localStorage.getItem('nozo_token');
+    if(S.token){ let d=await api('me'); S.user=d.user; enterApp(); }
+    else { document.getElementById('preloader').classList.add('hidden'); document.getElementById('auth-wrap').classList.remove('hidden'); }
+  }catch(e){
+    document.getElementById('preloader').classList.add('hidden');
+    document.getElementById('auth-wrap').classList.remove('hidden');
+  }
+}
+document.addEventListener('DOMContentLoaded',init);
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtTime(t){try{let d=new Date(t);return (d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();}catch(e){return'';}}
+function toast(text,emoji){let t=document.createElement('div');t.className='toast';t.innerHTML='<span class="t-ico">'+(emoji||'💙')+'</span>'+esc(text);document.body.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(20px)';setTimeout(()=>t.remove(),400)},2600);}
+function autosize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');}
+function avatarEmoji(name){let map={'Морской Охотник':'🛡️','Коралл':'🪸','Волна':'🌊','Песчинка':'🏖️','Осьминожка':'🐙'};if(map[name])return map[name];let c=(name||'').trim().charAt(0).toUpperCase();return /[А-ЯA-Z]/.test(c)?c:'🐋';}
+function tagsHTML(u){let r=[];if(u&&u.is_admin)r.push('<span class="btn-tag admin">🛡 Админ</span>');else if(u&&u.role==='mod')r.push('<span class="btn-tag" style="border-color:var(--ok);color:var(--ok)">Модератор</span>');if(u&&u.is_verified)r.push('<span class="btn-tag verified">✓ Проверено</span>');if(u&&u.custom_title)r.push('<span class="btn-tag" style="border-color:var(--gold);color:var(--gold)">'+esc(u.custom_title)+'</span>');return r.join('');}
+function getUserByRef(id){if(id==='me')return S.user;let u=S.users.find(x=>String(x.id)===String(id));if(!u)u=S.users.find(x=>x.username===id||x.name===id);return u;}
+
+function renderMe(){let u=S.user;if(!u)return;document.getElementById('my-name').textContent=u.name;document.getElementById('my-veri-badge').classList.toggle('hidden',!u.is_verified);document.getElementById('my-handle').textContent='@'+(u.username||'—');document.getElementById('my-status').textContent=u.is_admin?'Главный администратор':(u.custom_title||'Участник Нозо');document.getElementById('my-av-text').textContent=avatarEmoji(u.name);renderStars();}
+
+function renderStars(){let st=document.getElementById('my-stars');if(st&&S.user)st.textContent=('⭐ '+(S.user.stars_forever?'∞':(S.user.stars||0)));}
+
+function switchTab(tab){S.currentTab=tab;document.querySelectorAll('.side-tabs button').forEach(b=>b.classList.remove('active'));['chats-view','users-view','shark-view'].forEach(i=>document.getElementById(i).classList.add('hidden'));document.getElementById(tab+'-view').classList.remove('hidden');document.getElementById('tab-'+tab).classList.add('active');if(tab==='chats')renderChatList();if(tab==='users')renderUsers();if(tab==='shark')renderShark();if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
+
+function renderChatList(){
+  let c=document.getElementById('list-container'),html='';
+  html+='<div class="chat-item'+(S.currentChat==='general'?' active':'')+'" data-id="general" onclick="selectChat(\'general\')"><div class="ci-avatar">🌊</div><div class="ci-info"><div class="ci-top"><div class="ci-name">Общий риф</div><div class="ci-time">'+msgTime('general')+'</div></div><div class="ci-preview">'+esc(lastPreview('general'))+'</div><div style="font-size:11px;color:var(--muted);margin-top:2px">'+S.users.length+' участников</div></div></div>';
+  S.users.filter(u=>u.id!==S.user.id).forEach(u=>{
+    let key='dm:'+u.id;
+    let act=S.currentChat===key?' active':'';
+    html+='<div class="chat-item'+act+'" data-id="'+key+'" onclick="selectChat(\''+key+'\')"><div class="ci-avatar">'+avatarEmoji(u.name)+'</div><div class="ci-info"><div class="ci-top"><div class="ci-name">'+esc(u.name)+(u.is_verified?' <span class="badge-veri">✓</span>':'')+'</div><div class="ci-time">'+msgTime(key)+'</div></div><div class="ci-preview">'+esc(lastPreview(key))+'</div><div style="font-size:11px;color:var(--muted);margin-top:2px">@'+(u.username||'названиенет')+'</div></div></div>';
+  });
+  c.innerHTML=html;
+}
+function lastPreview(chat){let ms=txt[chat]||[];if(!ms.length)return 'Нет сообщений';let m=ms[ms.length-1];if(m.is_system)return m.text;return (m.sender_id===S.user.id?'Вы: ':'')+m.text;}
+function msgTime(chat){let ms=txt[chat]||[];if(!ms.length)return'';return fmtTime(ms[ms.length-1].time);}
+
+function selectChat(id){S.currentChat=id;if(!txt[id])txt[id]=[];renderChatHead();renderMessages();document.querySelectorAll('.chat-item').forEach(el=>el.classList.toggle('active',el.dataset.id===id));}
+function renderChatHead(){
+  let id=S.currentChat,av=document.getElementById('chat-head-avatar'),nm=document.getElementById('chat-head-name'),sb=document.getElementById('chat-head-sub');
+  document.getElementById('call-btn').style.display='none';
+  if(id==='general'){av.textContent='🌊';nm.textContent='Общий риф';sb.textContent='Все видят всё';}
+  else{let t=id.slice(3),u=S.users.find(x=>String(x.id)===String(t));av.textContent=u?avatarEmoji(u.name):'🌐';nm.innerHTML=u?(esc(u.name)+(u.is_verified?' <span class="badge-veri">✓</span>':'')):t;sb.textContent=u?('@'+(u.username||'—')+' · '+(u.role==='mod'?'Модератор':'Участник')):'';document.getElementById('call-btn').style.display='';}
+}
+
+async function sendMsg(){
+  let ta=document.getElementById('msg-text'),text=ta.value.trim(),id=S.currentChat;
+  if(!text||!id)return;
+  if(S.user.banned){toast('Вы заблокированы','⛔');return;}
+  try{await api('send',{method:'POST',body:{chat:id,text}});ta.value='';autosize(ta);await refreshMessages();}catch(e){toast(e.message,'⚠️');}
+}
+
+async function handleFileSelect(inp){
+  if(!inp.files||!inp.files.length)return;
+  let file=inp.files[0],id=S.currentChat;
+  if(!id){toast('Сначала выбери чат или общий риф','📎');inp.value='';return;}
+  if(S.user.banned){toast('Вы заблокированы','⛔');inp.value='';return;}
+  if(file.size>100*1024*1024){toast('Файл больше 100 МБ','⛔');inp.value='';return;}
+  toast('Отправка «'+file.name+'»…','📤');
+  try{
+    let up=await apiUpload(file);
+    if(!up.file_id){toast('Не удалось загрузить файл','⛔');inp.value='';return;}
+    await api('send',{method:'POST',body:{chat:id,text:'',file_id:up.file_id}});
+    toast('Файл отправлен','📎');
+    inp.value='';
+    await refreshMessages();
+  }catch(e){toast(e.message,'⛔');inp.value='';}
+}
+
+async function apiUpload(file){
+  let fd=new FormData();
+  // тело — сам файл, имя/тип — в заголовках
+  let res=await fetch(API+'?action=upload',{method:'POST',
+    headers:{'Authorization':'Bearer '+S.token,'X-File-Name':encodeURIComponent(file.name),'X-File-Type':file.type||'application/octet-stream'},
+    body:file});
+  let data;try{data=await res.json();}catch(e){data={ok:false,error:'Ответ не JSON'};}
+  if(!data.ok){throw new Error(data.error||('Ошибка '+res.status));}
+  return data;
+}
+function fileURL(id){return API+'?action=file&id='+id+(S.token?('&token='+encodeURIComponent(S.token)):'');}
+function isImage(mime){return /^image\//.test(mime||'');}
+function humanSize(b){if(!b&&b!==0)return'';if(b<1024)return b+' Б';if(b<1024*1024)return (b/1024).toFixed(1)+' КБ';return (b/1024/1024).toFixed(1)+' МБ';}
+function fileEmoji(name){let n=(name||'').toLowerCase();if(/\.(png|jpe?g|gif|webp|svg)$/.test(n))return'🖼️';if(/\.(mp4|mov|mkv|avi)$/.test(n))return'🎬';if(/\.(mp3|wav|ogg|flac)$/.test(n))return'🎵';if(/\.(pdf)$/.test(n))return'📕';if(/\.(docx?|doc)$/.test(n))return'📘';if(/\.(xlsx?|xls)$/.test(n))return'📗';if(/\.(zip|rar|7z)$/.test(n))return'🗜️';if(/\.(exe|msi|apk|app)$/.test(n))return'📦';return'📄';}
+
+function fileBlock(m){
+  let f=m.file;if(!f)return'';
+  let url=fileURL(f.id);
+  if(isImage(f.mime)){
+    return '<a href="'+url+'" target="_blank" onclick="event.stopPropagation()"><img src="'+url+'" style="max-width:230px;max-height:230px;border-radius:10px;display:block;margin:4px 0 4px;cursor:zoom-in" alt="'+esc(f.name)+'"></a>'
+      +'<div style="font-size:11px;color:var(--muted)">🖼️ '+esc(f.name)+' · '+humanSize(f.size)+'</div>';
+  }
+  return '<div style="display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:4px 0;min-width:210px">'
+    +'<div style="font-size:30px">'+fileEmoji(f.name)+'</div>'
+    +'<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;word-break:break-all">'+esc(f.name)+'</div><div style="font-size:11px;color:var(--muted)">'+humanSize(f.size)+'</div></div>'
+    +'<a class="mact" style="text-decoration:none;font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--acc)" href="'+url+'" download="'+esc(f.name)+'">⬇</a>'
+    +'</div>';
+}
+
+function renderMessages(){
+  let id=S.currentChat,box=document.getElementById('messages');
+  if(!id){box.innerHTML='<div class="empty-state"><div class="empty-emoji">🦈</div><div>Выберите чат</div></div>';return;}
+  let ms=txt[id]||[],html='';
+  ms.forEach(m=>{
+    let mine=m.sender_id===S.user.id,row=mine?'own':(m.is_system?'system':'');
+    html+='<div class="msg-row '+row+'">';
+    if(!mine&&!m.is_system)html+='<div class="m-av">'+avatarEmoji(m.fromName||'')+'</div>';
+    let inner='';
+    if(!mine&&!m.is_system)inner+='<div class="msg-name">'+esc(m.fromName||'')+(m.fromVerified?' <span class="badge-veri">✓</span>':'')+'</div>';
+    if(m.file)inner+=fileBlock(m);
+    if(m.text)inner+=esc(m.text);
+    if(!m.file&&!m.text)inner+='<em style="color:var(--muted)">сообщение</em>';
+    inner+='<div class="msg-time">'+fmtTime(m.time)+'</div>';
+    html+='<div class="msg-bubble">'+inner+'</div></div>';
+  });
+  box.innerHTML=html||'<div class="empty-state"><div class="empty-emoji">💬</div><div>Сообщений пока нет</div></div>';
+  box.scrollTop=box.scrollHeight;
+}
+
+function bootPolling(){setInterval(()=>{if(S.token){refreshMessages().catch(()=>{});refreshUsers().catch(()=>{});startCallListener();}},3000);}
+async function refreshMessages(){
+  if(!S.currentChat)return;
+  let ms=txt[S.currentChat]||[],after=ms.length?ms[ms.length-1].id:0;
+  let d=await api('messages',{params:{chat:S.currentChat,after}});
+  if(d.messages&&d.messages.length){txt[S.currentChat]=(txt[S.currentChat]||[]).concat(d.messages);let box=document.getElementById('messages');let near=box.scrollHeight-box.scrollTop-box.clientHeight<80;renderMessages();if(near)box.scrollTop=box.scrollHeight;renderChatList();}
+}
+async function refreshUsers(){let d=await api('users');S.users=d.users;document.getElementById('users-count').textContent=S.users.length;if(S.currentTab==='users')renderUsers();renderChatList();}
+
+function renderUsers(){
+  let el=document.getElementById('users-list'),html='';
+  S.users.filter(u=>!u.banned||S.user.is_admin).forEach(u=>{
+    html+='<div style="background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start;margin-bottom:10px"><div style="width:50px;height:50px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none">'+avatarEmoji(u.name)+'</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">'+esc(u.name)+(u.id===S.user.id?' <span style="color:#3ec9f0">· это ты</span>':'')+'</div><div style="font-size:12px;color:var(--muted)">@'+(u.username||'нет')+'</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">'+tagsHTML(u)+'</div><div style="font-size:12px;color:var(--muted);margin-top:4px">'+(u.bio||'')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button class="menu-btn" style="width:36px;height:36px" onclick="dmUser(\''+u.id+'\')">💬</button><button class="menu-btn" style="width:36px;height:36px" onclick="openProfileById(\''+u.id+'\')">⚙</button></div></div>';
+  });
+  el.innerHTML=html;
+}
+function dmUser(id){switchTab('chats');let u=getUserByRef(id);if(u)selectChat('dm:'+u.id);}
+
+function openProfile(ref){openProfileById(ref==='me'?S.user.id:ref);}
+function openProfileById(id){
+  let u=getUserByRef(id);if(!u){toast('Не найден','⚠️');return;}
+  document.getElementById('profile-handle').textContent='@'+(u.username||'нет')+' · вступил '+(u.created_at?new Date(u.created_at).toLocaleDateString('ru-RU'):'—');
+  let el=document.getElementById('profile-view'),html='';
+  html+='<div style="display:flex;gap:16px;align-items:center;margin-bottom:14px"><div style="width:70px;height:70px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:32px;border:2px solid var(--line)">'+avatarEmoji(u.name)+'</div><div><div style="font-size:21px;font-weight:800">'+esc(u.name)+(u.is_verified?' <span class="badge-veri">✓</span>':'')+'</div><div style="color:var(--gold);font-weight:600">@'+(u.username||'—')+'</div><div style="color:var(--muted);font-size:12px">'+(u.is_admin?'Главный администратор':u.role==='mod'?'Модератор':(u.custom_title||'Участник Нозо'))+'</div></div></div>';
+  html+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px">'+tagsHTML(u)+'</div>';
+  html+='<div style="font-size:12.5px;color:var(--muted);margin:8px 0 4px;font-weight:600">О себе</div><div style="background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:38px;font-size:14px">'+(u.bio||'Пока пусто.')+'</div>';
+  html+='<div style="font-size:12.5px;color:var(--muted);margin:8px 0 0;font-weight:600">Звёзды</div><div style="background:var(--bg2);border:1px solid var(--gold);border-radius:12px;padding:12px;margin-top:4px;font-size:18px;font-weight:800;color:var(--gold)">⭐ '+(u.stars_forever?'Бесконечно':(u.stars||0))+'</div>';
+  if(u.warnings>0)html+='<div class="warn-box" style="background:#2a1606;border:1px solid var(--warn);border-radius:12px;padding:12px;margin-top:12px;color:var(--warn);font-size:13px">⚠️ Предупреждения: '+u.warnings+'</div>';
+  let isSame=u.id===S.user.id;
+  if(isSame){
+    html+='<div class="btn-row" style="margin-top:16px"><button class="modal-btn ghost" style="margin:0" onclick="openGifts(\'me\')">🎁 Мои подарки</button><button class="modal-btn ghost" style="margin:0" onclick="openTransfer()">🔁 Перевод звёзд</button><button class="modal-btn ghost" style="margin:0" onclick="openTwofa()">🔐 Защита</button></div>';
+    if(!u.phone)html+='<div style="font-size:12px;color:var(--muted);margin-top:8px">💡 Привяжи телефон, чтобы включить двухшаговый вход.</div>';
+    html+='<button class="modal-btn ghost" style="margin-top:8px" onclick="logout()">Выйти</button>';
+  }
+  else if(S.user.is_admin){
+    html+='<div class="btn-row" style="margin-top:16px"><button class="modal-btn ghost" style="margin:0" onclick="dmUser(\''+u.id+'\')">💬</button><button class="modal-btn ghost" style="margin:0" onclick="openGiftsById(\''+u.id+'\')">🎁 Подарить</button><button class="modal-btn '+(u.banned?'okgreen':'red')+'" style="margin:0" onclick="adminAction(\'ban\',\''+u.id+'\')">'+(u.banned?'Разбанить':'Забанить')+'</button></div>';
+    html+='<div class="btn-row" style="margin-top:8px"><button class="modal-btn ghost" style="margin:0" onclick="adminAction(\'verify\',\''+u.id+'\')">'+(u.is_verified?'Снять ✓':'Дать ✓')+'</button><button class="modal-btn ghost" style="margin:0" onclick="adminTitle(\''+u.id+'\')">🏷 Подпись</button><button class="modal-btn red" style="margin:0" onclick="deleteUser(\''+u.id+'\')">🗑 Удалить</button></div>';
+    html+='<button class="modal-btn ghost" style="margin-top:8px" onclick="adminAction(\'warn\',\''+u.id+'\')">⚠️ Варн</button>';
+  } else {html+='<div class="btn-row" style="margin-top:16px"><button class="modal-btn ghost" style="margin:0" onclick="dmUser(\''+u.id+'\')">💬 Написать</button><button class="modal-btn ghost" style="margin:0" onclick="openGiftsById(\''+u.id+'\')">🎁 Подарить</button></div>';}
+  el.innerHTML=html;
+  document.getElementById('profile-modal').classList.remove('hidden');
+}
+function logout(){S.token=null;try{localStorage.removeItem('nozo_token');}catch(e){}location.reload();}
+
+/* НОЗА-маскот */
+let shark={hunger:80,mood:80,energy:90,exp:40};
+function renderShark(){
+  document.getElementById('shark-dialog').textContent=shark.hunger<40?'Проголодалась… покорми меня 🍤':shark.mood<40?'Мне грустно, поиграй 🏀':'Я твоя Ноза! Спроси «что написать?» — подскажу.';
+  document.getElementById('shark-stats').innerHTML=[
+    ['🍤 Голод',shark.hunger],['😊 Настроение',shark.mood],['⚡ Энергия',shark.energy],['💎 Опыт',shark.exp]
+  ].map(s=>'<div style="background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px"><div style="font-size:12px;color:var(--muted)">'+s[0]+'</div><div style="font-size:18px;font-weight:700">'+s[1]+'/100</div></div>').join('');
+  document.getElementById('shark-actions').innerHTML=[
+    ['🍤','Покормить','sharkFeed'],['🏀','Поиграть','sharkPlay'],['🧼','Помыть','sharkWash']
+  ].map(a=>'<button onclick="'+a[2]+'()" style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center"><div style="font-size:26px">'+a[0]+'</div><div style="font-size:12px;font-weight:600">'+a[1]+'</div></button>').join('');
+  document.getElementById('shark-tips').innerHTML='💡 <b>Советы Нозы</b><br>• Спроси её, что написать — подскажет<br>• Акула растёт от твоих действий<br>• Хочешь панель управления? Кликай по аватару в шапке…';
+}
+function sharkFeed(){shark.hunger=Math.min(100,shark.hunger+22);shark.mood=Math.min(100,shark.mood+8);shark.exp+=15;toast('Креветка съедена! +опыт','😋');renderShark();}
+function sharkPlay(){shark.mood=Math.min(100,shark.mood+20);shark.energy=Math.max(0,shark.energy-15);shark.exp+=20;toast('Ноза гоняет мяч!','🎉');renderShark();}
+function sharkWash(){shark.mood=Math.min(100,shark.mood+12);shark.exp+=10;toast('Ноза чистенькая ✨','🧼');renderShark();}
+
+/* Секретная админ-панель: 10 кликов по аватару + пароль 7680 */
+function headAvClick(){
+  sharkSecretCount++;
+  if(sharkSecretCount<10)return;
+  sharkSecretCount=0;
+  if(!S.user||S.user.username!==ROOT_ADMIN_USERNAME){toast('Доступ только для владельца @'+ROOT_ADMIN_USERNAME,'🔒');return;}
+  let pass=prompt('Закрытая зона\nВведите пароль администратора:');
+  if(pass===null)return;
+  if(pass===ADMIN_PASSWORD)openAdmin();else toast('Неверный пароль','⛔');
+}
+function headAction(){}
+async function openAdmin(){
+  document.getElementById('admin-me-label').textContent=S.user.name+' • полный доступ';
+  document.getElementById('adm-users-n').textContent=S.users.length;
+  document.getElementById('adm-banned-n').textContent=S.users.filter(u=>u.banned).length;
+  document.getElementById('adm-verified-n').textContent=S.users.filter(u=>u.is_verified).length;
+  let el=document.getElementById('admin-list'),html='<div class="warn-box" style="background:#2a1606;border:1px solid var(--warn);border-radius:12px;padding:12px;margin:12px 0;color:var(--warn);font-size:13px">🛡️ Ты — единственный администратор. Роль привязана к @'+ROOT_ADMIN_USERNAME+' и больше никому не даётся.</div>';
+  S.users.forEach(u=>{
+    let self=u.id===S.user.id;
+    html+='<div class="adm-user"><div class="au-info"><div class="au-name">'+esc(u.name)+(u.is_verified?' <span style="color:#3ec9f0">✓</span>':'')+(self?' · ты':'')+'</div><div class="au-handle">@'+(u.username||'—')+' · роль: '+(u.is_admin?'admin':u.role)+' · варнов: '+u.warnings+(u.custom_title?' · '+esc(u.custom_title):'')+'</div></div><div class="btn-row" style="min-width:220px">'
+      +'<button class="mact" style="font-size:11px;padding:5px 9px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--muted)" onclick="adminAction(\'verify\',\''+u.id+'\')">'+(u.is_verified?'Снять ✓':'Дать ✓')+'</button>'
+      +'<button class="mact" style="font-size:11px;padding:5px 9px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--muted)" onclick="adminTitle(\''+u.id+'\')">🏷 Подпись</button>'
+      +'<button class="mact" style="font-size:11px;padding:5px 9px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--muted)" onclick="adminAction(\'warn\',\''+u.id+'\')">⚠️</button>'
+      +'<button class="mact" style="font-size:11px;padding:5px 9px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:'+(u.banned?'var(--ok)':'var(--bad)')+'" onclick="adminAction(\'ban\',\''+u.id+'\')">'+(u.banned?'Разбан':'Бан')+'</button>'
+      +'</div></div>';
+  });
+  el.innerHTML=html;
+  document.getElementById('admin-modal').classList.remove('hidden');
+}
+function closeAdmin(){document.getElementById('admin-modal').classList.add('hidden');}
+async function adminAction(act,id){
+  let u=getUserByRef(id);if(!u)return;
+  if(u.is_admin&&S.user.id!==u.id){toast('Нельзя трогать главного администратора','⛔');return;}
+  try{await api('admin',{method:'POST',body:{action:act,target:u.username||u.name}});await refreshUsers();await refreshMessages();openAdmin();toast('Готово','🛡️');}catch(e){toast(e.message,'⛔');}
+}
+async function adminTitle(id){let u=getUserByRef(id);if(!u)return;let val=prompt('Подпись для @'+(u.username||u.name)+':',u.custom_title||'');if(val===null)return;try{await api('admin',{method:'POST',body:{action:'title',target:u.username||u.name,title:val.trim()}});await refreshUsers();openAdmin();toast('Подпись установлена','🏷️');}catch(e){toast(e.message,'⛔');}}
+
+async function deleteUser(id){
+  let u=getUserByRef(id);if(!u)return;
+  if(u.is_admin&&S.user.id!==u.id){toast('Нельзя удалить главного администратора','⛔');return;}
+  if(!confirm('Точно удалить пользователя «'+u.name+'» (@'+(u.username||'—')+')?\nЕго сообщения и аккаунт будут удалены навсегда.'))return;
+  try{await api('delete_user',{method:'POST',body:{target:u.username||u.name}});toast('Пользователь удалён','🗑️');closeModal('profile-modal');await refreshUsers();await refreshMessages();}catch(e){toast(e.message,'⛔');}
+}
+
+/* ----- ПОДАРКИ ----- */
+let giftTargetId=null, giftCat=[];
+function openGifts(ref){openGiftsById(ref==='me'?S.user.id:ref);}
+async function openGiftsById(id){
+  let u=getUserByRef(id);if(!u)return;
+  giftTargetId=String(u.id);
+  document.getElementById('gift-me-label').textContent='Получатель: '+u.name+'  ·  Твой баланс: ⭐ '+(S.user.stars_forever?'∞':(S.user.stars||0));
+  document.getElementById('gift-modal').classList.remove('hidden');
+  giftTab('catalog');
+}
+async function giftTab(tab){
+  document.querySelectorAll('#gift-modal .modal-btn').forEach(b=>b.classList.remove('ghost'));
+  if(tab==='catalog'){document.querySelectorAll('#gift-modal .modal-btn')[0].classList.remove('ghost');await renderGiftCatalog();}
+  else{document.querySelectorAll('#gift-modal .modal-btn')[1].classList.add('ghost');await renderGiftReceived();}
+}
+async function renderGiftCatalog(){
+  let b=document.getElementById('gift-body');
+  try{let d=await api('gift_catalog');giftCat=d.gifts;}catch(e){b.innerHTML='<div style="color:var(--muted)">'+esc(e.message)+'</div>';return;}
+  let cols={};
+  giftCat.forEach(g=>{cols[g.collection]=cols[g.collection]||[];cols[g.collection].push(g);});
+  let html='';
+  for(let c in cols){
+    html+='<div style="font-size:13px;font-weight:800;color:var(--gold);margin:12px 0 8px">'+esc(c)+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px">';
+    cols[c].forEach(g=>{
+      let hers=!S.user.stars_forever&&(S.user.stars||0)<g.price;
+      html+='<div style="background:var(--panel2);border:1px solid '+(g.id==='shark'?'var(--gold)':'var(--line)')+';border-radius:14px;padding:12px;text-align:center;cursor:pointer;'+(hers?'opacity:.55':'')+'" onclick="sendGift(\''+g.id+'\')" title="'+esc(g.name)+'">'
+        +'<div style="font-size:34px">'+g.emoji+'</div><div style="font-weight:700;font-size:13px;margin-top:4px">'+esc(g.name)+'</div>'
+        +(g.id==='shark'?'<div style="font-size:10px;color:var(--gold);margin-top:2px">🏆 ЛЕГЕНДА</div>':'')
+        +'<div style="font-size:13px;color:var(--gold);font-weight:700;margin-top:2px">⭐ '+g.price.toLocaleString('ru-RU')+'</div>'
+        +'</div>';
+    });
+    html+='</div>';
+  }
+  b.innerHTML=html;
+}
+async function sendGift(gid){
+  let g=giftCat.find(x=>x.id===gid);if(!g)return;
+  let u=getUserByRef(giftTargetId);if(!u)return;
+  let isMe=giftTargetId===String(S.user.id);
+  if(isMe){toast('Нельзя подарить самому себе','⛔');return;}
+  if(!S.user.stars_forever&&(S.user.stars||0)<g.price){toast('Не хватает '+g.price.toLocaleString('ru-RU')+' ⭐','⛔');return;}
+  let note=prompt('Комментарий к подарку «'+g.name+'» (необязательно):','');
+  if(note===null)return;
+  try{
+    let d=await api('gift_send',{method:'POST',body:{gift:gid,to:giftTargetId,note:note.trim()}});
+    if(d.stars_left!==undefined&&!S.user.stars_forever){S.user.stars=d.stars_left;}
+    toast('Подарок «'+g.name+'» отправлен!','🎁');
+    renderStars();
+    await refreshUsers();
+  }catch(e){toast(e.message,'⛔');}
+}
+async function renderGiftReceived(){
+  let b=document.getElementById('gift-body');
+  try{var d=await api('gift_received');}catch(e){b.innerHTML='<div style="color:var(--muted)">'+esc(e.message)+'</div>';return;}
+  if(!d.gifts.length){b.innerHTML='<div style="text-align:center;color:var(--muted);padding:30px 0"><div style="font-size:40px">🎁</div>Пока нет подарков.</div>';return;}
+  b.innerHTML=d.gifts.map(g=>'<div style="background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center;margin-bottom:10px">'
+    +'<div style="width:56px;height:56px;border-radius:14px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:30px;flex:none">'+g.emoji+'</div>'
+    +'<div style="flex:1;min-width:0"><div style="font-weight:800">'+esc(g.name)+'</div><div style="font-size:12px;color:var(--muted)">от '+(g.fromName?esc(g.fromName):'Ноза 🦈')+'</div>'
+    +(g.collection?'<div style="font-size:11px;color:var(--gold)">'+esc(g.collection)+'</div>':'')
+    +(g.note?'<div style="font-size:12px;margin-top:2px">💬 '+esc(g.note)+'</div>':'')
+    +'</div></div>').join('');
+}
+
+/* ----- ПЕРЕВОД ЗВЁЗД ----- */
+function openTransfer(){
+  document.getElementById('transfer-balance').textContent='Твой баланс: ⭐ '+(S.user.stars_forever?'∞':(S.user.stars||0));
+  document.getElementById('transfer-err').textContent='';
+  document.getElementById('transfer-to').value='';
+  document.getElementById('transfer-amount').value='';
+  document.getElementById('transfer-modal').classList.remove('hidden');
+}
+async function doTransfer(){
+  let to=document.getElementById('transfer-to').value.trim();
+  let amount=parseInt(document.getElementById('transfer-amount').value);
+  let err=document.getElementById('transfer-err');err.textContent='';
+  if(!to){err.textContent='Укажи получателя';return;}
+  if(!amount||amount<=0){err.textContent='Укажи положительную сумму';return;}
+  if(amount>1000000000000000){err.textContent='Слишком большая сумма';return;}
+  if(!S.user.stars_forever&&(S.user.stars||0)<amount){err.textContent='Не хватает звёзд';return;}
+  if(!confirm('Перевести ⭐ '+amount.toLocaleString('ru-RU')+' пользователю «'+to+'»?'))return;
+  try{
+    let d=await api('transfer',{method:'POST',body:{to,amount}});
+    if(!S.user.stars_forever)S.user.stars=d.stars_left;
+    toast('Переведено ⭐ '+amount.toLocaleString('ru-RU')+'!','🔁');
+    renderStars();closeModal('transfer-modal');await refreshUsers();await refreshMessages();
+  }catch(e){err.textContent=e.message;}
+}
+
+/* ----- ДВУХШАГОВАЯ ЗАЩИТА ----- */
+function openTwofa(){
+  let u=S.user,tb=document.getElementById('twofa-toggle-btn');
+  document.getElementById('twofa-status').textContent=(u.twofa_enabled?'🔒 Двухшаговый вход ВКЛЮЧЁН':'Двухшаговый вход выключен')+(u.phone?(' · телефон: '+esc(u.phone)):'')+' · '+(u.stars_forever?'ты владелец — для тебя можно свой номер':('роль: '+(u.role||'user')));
+  document.getElementById('twofa-phone').value=u.phone||'';
+  document.getElementById('twofa-code').value='';
+  document.getElementById('twofa-err').textContent='';
+  document.getElementById('twofa-code-box').classList.add('hidden');
+  tb.textContent=u.twofa_enabled?'🔓 Выключить двухшаговый вход':'🔒 Включить двухшаговый вход';
+  document.getElementById('twofa-modal').classList.remove('hidden');
+}
+async function twofaSendCode(){
+  let phone=document.getElementById('twofa-phone').value.trim();
+  let err=document.getElementById('twofa-err');err.textContent='';
+  if(phone.length<10){err.textContent='Введи корректный номер телефона';return;}
+  document.getElementById('twofa-send-btn').disabled=true;
+  try{
+    let d=await api('phone_send',{method:'POST',body:{phone}});
+    if(d.delivered)toast('Код отправлен на '+phone,'📲');
+    else toast('Код ушёл в окно сервера — возьми его оттуда','📲');
+    document.getElementById('twofa-code-box').classList.remove('hidden');
+  }catch(e){err.textContent=e.message;}
+  document.getElementById('twofa-send-btn').disabled=false;
+}
+async function twofaVerifyCode(){
+  let code=document.getElementById('twofa-code').value.trim();
+  let err=document.getElementById('twofa-err');err.textContent='';
+  if(code.length<4){err.textContent='Введи код из 4 цифр';return;}
+  try{
+    let d=await api('phone_verify',{method:'POST',body:{code}});
+    S.user.phone=d.phone;
+    toast('Телефон подтверждён! Теперь включи защиту','✅');
+    openTwofa();toast('Можно включать двухшаговый вход','🔐');
+  }catch(e){err.textContent=e.message;}
+}
+async function twofaToggle(){
+  let u=S.user;
+  if(!u.twofa_enabled&&!u.phone){toast('Сначала привяжи номер телефона','📲');return;}
+  let wantOn=!u.twofa_enabled;
+  if(wantOn&&!confirm('Включить двухшаговый вход? При входе по паролю понадобится ещё код из СМС.'))return;
+  try{
+    let d=await api('twofa_toggle',{method:'POST',body:{enabled:wantOn}});
+    S.user.twofa_enabled=d.twofa_enabled;
+    toast(d.twofa_enabled?'Двухшаговый вход включён':'Выключен','🔐');
+    openTwofa();
+  }catch(e){toast(e.message,'⛔');}
+}
+
+function openEmojiPicker(){document.getElementById('emoji-grid').innerHTML=EMOJIS.map(e=>'<button style="font-size:26px;background:none" onclick="insertEmoji(\''+e+'\')">'+e+'</button>').join('');document.getElementById('emoji-modal').classList.remove('hidden');}
+function insertEmoji(e){document.getElementById('msg-text').value+=e;document.getElementById('msg-text').focus();}
+
+/* ЗВОНКИ */
+function startCall(){
+  let id=S.currentChat;
+  if(!id||id==='general'){toast('Выбери личный чат для звонка','📞');return;}
+  let target=id.slice(3);
+  navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(async stream=>{
+    call.active=true;call.type='caller';call.stream=stream;
+    document.getElementById('local-video').srcObject=stream;
+    document.getElementById('call-status').textContent='Звоним…';
+    document.getElementById('call-layer').classList.remove('hidden');
+    document.querySelector('.call-btn.accept').classList.add('hidden');
+    let pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    call.pc=pc;pc.ontrack=e=>document.getElementById('remote-video').srcObject=e.streams[0];
+    stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+    let offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    let data=await api('call_new',{method:'POST',body:{to:target,kind:'video',sdp:offer.sdp}});
+    call.callId=data.call_id;startCallStatusPoll();startCallListener();
+  }).catch(()=>toast('Нет доступа к камере/микрофону','📷'));
+}
+function startCallStatusPoll(){if(call.poll)clearInterval(call.poll);call.poll=setInterval(async()=>{try{if(call.active&&call.type==='caller'){let d=await api('call_answer',{params:{call_id:call.callId}});if(d.sdp){clearInterval(call.poll);await call.pc.setRemoteDescription({type:'answer',sdp:d.sdp});document.getElementById('call-status').textContent='Соединение установлено';}}}catch(e){}},2500);}
+function startCallListener(){
+  if(call.lsnr)return;call.lsnr=true;
+  setInterval(async()=>{
+    if(!S.token)return;
+    let d=await api('call_pending').catch(()=>({call:null}));let c=d.call;
+    if(c&&!call.active){call.active=true;call.type='callee';call.room=c.room;call.callId=c.call_id;call.incomingData=c;
+      document.getElementById('call-status').textContent='📞 Входящий звонок от '+c.from.name;
+      document.querySelector('.call-btn.accept').classList.remove('hidden');
+      document.getElementById('call-layer').classList.remove('hidden');}
+  },2500);
+}
+async function callAction(action){
+  if(action==='hangup'){
+    if(call.callId)await api('call_end',{method:'POST',body:{call_id:call.callId}}).catch(()=>{});
+    if(call.pc)call.pc.close();if(call.stream)call.stream.getTracks().forEach(t=>t.stop());
+    document.getElementById('call-layer').classList.add('hidden');
+    document.getElementById('remote-video').srcObject=null;
+    if(call.poll)clearInterval(call.poll);
+    let keep=call.lsnr;call={active:false,pc:null,stream:null,poll:null,lsnr:keep};
+  }
+  if(action==='accept'){
+    let c=call.incomingData;document.querySelector('.call-btn.accept').classList.add('hidden');
+    document.getElementById('call-status').textContent='Соединяем…';
+    try{let stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});call.stream=stream;document.getElementById('local-video').srcObject=stream;
+      let pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});pc.ontrack=e=>document.getElementById('remote-video').srcObject=e.streams[0];stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+      let answer=await pc.createAnswer();await pc.setLocalDescription(answer);call.pc=pc;
+      await api('call_accept',{method:'POST',body:{call_id:c.call_id,sdp:answer.sdp}});
+      document.getElementById('call-status').textContent='Соединение установлено';
+    }catch(e){toast('Ошибка звонка','⚠️');}
+  }
+}
+</script>
+</body>
+</html>
